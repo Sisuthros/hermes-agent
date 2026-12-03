@@ -14,6 +14,8 @@ export interface BackendProjectRecord {
   color?: string | null
   icon?: string | null
   created_at?: number | null
+  /** `projects.list` returns archived rows too (other clients restore from them); the sidebar hides them. */
+  archived?: boolean | null
 }
 /** New project names are capped at 25 characters so they fit cleanly in the sidebar (Figma 1715:9972).
  *  Existing names longer than 25 characters remain intact and truncate with a hover tooltip (1719:9980). */
@@ -668,6 +670,7 @@ function entriesEqual(a: AgentPortalProjects, b: AgentPortalProjects): boolean {
 }
 
 /** Merge authoritative backend projects (`projects.list`) into an agent's cached project list.
+ *  Archived backend projects are dropped, so their session assignments prune with them.
  *  Preserves any local-only (`!backend`) fallback projects and valid manual session assignments.
  *  Skips writing `$portalAgentProjects` when nothing semantically changed. */
 export function mergeBackendPortalProjects(
@@ -675,7 +678,7 @@ export function mergeBackendPortalProjects(
   backendProjects: readonly BackendProjectRecord[]
 ): void {
   const entry = agentPortalProjectsFor($portalAgentProjects.get(), owner)
-  const mapped = backendProjects.map(projectInfoToPortalProject)
+  const mapped = backendProjects.filter(project => !project.archived).map(projectInfoToPortalProject)
   const backendIds = new Set(mapped.map(project => project.id))
   const localOnly = entry.projects.filter(project => !project.backend && !backendIds.has(project.id))
   const merged = [...mapped, ...localOnly]

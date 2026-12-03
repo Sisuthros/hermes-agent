@@ -217,6 +217,20 @@ describe('portal-projects store', () => {
     expect($portalAgentProjects.get()).toBe(beforeRef)
   })
 
+  it('drops archived backend projects and the chat assignments that pointed at them', () => {
+    const live = { created_at: 1, folders: [{ path: '/live' }], id: 'p_live', name: 'Live', primary_path: '/live' }
+    const old = { created_at: 2, folders: [{ path: '/old' }], id: 'p_old', name: 'Old', primary_path: '/old' }
+    mergeBackendPortalProjects(owner, [live, old])
+    moveSessionToPortalProject(owner, 's-old', 'p_old')
+
+    mergeBackendPortalProjects(owner, [live, { ...old, archived: true }])
+
+    const entry = agentPortalProjectsFor($portalAgentProjects.get(), owner)
+    expect(entry.projects.map(project => project.id)).toEqual(['p_live'])
+    expect(entry.sessionProject['s-old']).toBeUndefined()
+    expect(resolvePortalProjectForSession(entry, { cwd: '/old/src', id: 's-old' })).toBeNull()
+  })
+
   it('syncs folder-backed & folder-less creation, appearance, and folder attachment through gateway RPCs', async () => {
     requestGatewayForAgent
       .mockResolvedValueOnce({
